@@ -21,9 +21,13 @@ func main() {
 	defer conn.Close() // Ensures connection closes on program exit.
 	fmt.Println("Connection successful.")
 
-	// Open a channel on the existing connection. The channel is what we use
-	// to publish messages and, later, declare queues and exchanges.
-	chann, err := conn.Channel()
+	chann, _, err := pubsub.DeclareAndBind(
+		conn,
+		routing.ExchangePerilTopic,
+		routing.GameLogSlug,
+		routing.GameLogSlug+".*",
+		pubsub.Durable,
+	)
 	if err != nil {
 		log.Fatal(err)
 	}
