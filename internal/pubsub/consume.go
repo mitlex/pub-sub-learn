@@ -1,6 +1,7 @@
 package pubsub
 
 import (
+	"encoding/json"
 	"fmt"
 
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -32,11 +33,11 @@ func DeclareAndBind(
 	key string,
 	queueType SimpleQueueType,
 ) (*amqp.Channel, amqp.Queue, error) {
-	chann, err := conn.Channel()
+	ch, err := conn.Channel()
 	if err != nil {
 		return nil, amqp.Queue{}, fmt.Errorf("create channel on connection: %w", err)
 	}
-	queue, err := chann.QueueDeclare(
+	queue, err := ch.QueueDeclare(
 		queueName,
 		queueType == Durable,
 		queueType == Transient,
@@ -45,13 +46,61 @@ func DeclareAndBind(
 		nil,
 	)
 	if err != nil {
-		chann.Close() // We already return a more important error in this path, hence ignore channel close error.
+		ch.Close() // We already return a more important error in this path, hence ignore channel close error.
 		return nil, amqp.Queue{}, fmt.Errorf("declare queue: %w", err)
 	}
-	err = chann.QueueBind(queue.Name, key, exchange, false, nil)
+	err = ch.QueueBind(queue.Name, key, exchange, false, nil)
 	if err != nil {
-		chann.Close()
+		ch.Close()
 		return nil, amqp.Queue{}, fmt.Errorf("bind exchange to queue: %w", err)
 	}
-	return chann, queue, nil
+	return ch, queue, nil
+}
+
+// SubscribeJSON declares and binds the queue, then consumes messages in a
+// background goroutine. Each message body is decoded as JSON into T and passed
+// to handler. Messages that fail to decode are nacked without requeue.
+// It returns once the consumer is started.
+func SubscribeJSON[T any](
+	conn *amqp.Connection,
+	exchange,
+	queueName,
+	key string,
+	queueType SimpleQueueType,
+	handler func(T),
+) error {
+	// Ensure given queue exists and is bound to the exchange.
+	ch, queue, err := DeclareAndBind(
+		conn,
+		exchange,
+		queueName,
+		key,
+		queueType,
+	)
+	if err != nil {
+		return fmt.Errorf("declare and bind queue: %w", err)
+	}
+	// Pass "" for consumer name so it is automatically generated.
+	messages, err := ch.Consume(queue.Name, "", false, false, false, false, nil)
+	if err != nil {
+		ch.Close()
+		return fmt.Errorf("consume messages: %w", err)
+	}
+	go func() {
+		for msg := range messages {
+			var data T
+			err := json.Unmarshal(msg.Body, &data)
+			if err != nil {
+				fmt.Printf("decode message: %v\n", err)
+				_ = msg.Nack(false, false) // We don't requeue the message because if it can't be decoded we'll run into an infinite redelivery loop.
+				continue
+			}
+			handler(data)
+			err = msg.Ack(false)
+			if err != nil {
+				fmt.Printf("acknowledge message: %v\n", err)
+			}
+		}
+	}()
+	return nil
 }

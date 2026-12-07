@@ -26,18 +26,17 @@ func main() {
 		log.Fatal(err)
 	}
 
-	_, _, err = pubsub.DeclareAndBind(
+	gs := gamelogic.NewGameState(username)
+	err = pubsub.SubscribeJSON(
 		conn,
 		routing.ExchangePerilDirect,
 		fmt.Sprintf("%s.%s", routing.PauseKey, username),
 		routing.PauseKey,
 		pubsub.Transient,
-	)
+		handlerPause(gs))
 	if err != nil {
 		log.Fatal(err)
 	}
-
-	gs := gamelogic.NewGameState(username)
 	for {
 		input := gamelogic.GetInput()
 		if len(input) == 0 {

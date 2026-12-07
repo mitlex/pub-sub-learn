@@ -21,7 +21,7 @@ func main() {
 	defer conn.Close() // Ensures connection closes on program exit.
 	fmt.Println("Connection successful.")
 
-	chann, _, err := pubsub.DeclareAndBind(
+	ch, _, err := pubsub.DeclareAndBind(
 		conn,
 		routing.ExchangePerilTopic,
 		routing.GameLogSlug,
@@ -44,13 +44,13 @@ func main() {
 			// Tell every listening player that the game is paused. The message goes
 			// to the direct exchange with the pause routing key, and the exchange
 			// forwards it to any queues bound to that key.
-			err = pubsub.PublishJSON(chann, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: true})
+			err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: true})
 			if err != nil {
 				log.Fatal(err)
 			}
 		case "resume":
 			fmt.Println("Sending a resume message...")
-			err = pubsub.PublishJSON(chann, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: false})
+			err = pubsub.PublishJSON(ch, routing.ExchangePerilDirect, routing.PauseKey, routing.PlayingState{IsPaused: false})
 			if err != nil {
 				log.Fatal(err)
 			}
