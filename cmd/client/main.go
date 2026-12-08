@@ -21,12 +21,20 @@ func main() {
 	defer conn.Close()
 	fmt.Println("Connection successful.")
 
+	// Open publishing channel.
+	ch, err := conn.Channel()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer ch.Close()
+
 	username, err := gamelogic.ClientWelcome()
 	if err != nil {
 		log.Fatal(err)
 	}
 
 	gs := gamelogic.NewGameState(username)
+
 	err = pubsub.SubscribeJSON(
 		conn,
 		routing.ExchangePerilDirect,
@@ -37,6 +45,18 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	err = pubsub.SubscribeJSON(
+		conn,
+		routing.ExchangePerilTopic,
+		fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username),
+		routing.ArmyMovesPrefix+".*",
+		pubsub.Transient,
+		handlerMove(gs))
+	if err != nil {
+		log.Fatal(err)
+	}
+
 	for {
 		input := gamelogic.GetInput()
 		if len(input) == 0 {
@@ -50,11 +70,17 @@ func main() {
 				continue
 			}
 		case "move":
-			_, err := gs.CommandMove(input)
+			mv, err := gs.CommandMove(input)
 			if err != nil {
 				fmt.Printf("%v\n", err)
 				continue
 			}
+			err = pubsub.PublishJSON(ch, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username), mv)
+			if err != nil {
+				fmt.Printf("%v\n", err)
+				continue
+			}
+			fmt.Println("Move published.")
 		case "status":
 			gs.CommandStatus()
 		case "help":
