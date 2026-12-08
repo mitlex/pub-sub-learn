@@ -16,6 +16,14 @@ const (
 	Transient SimpleQueueType = "transient"
 )
 
+type AckType string
+
+const (
+	Ack         AckType = "ack"
+	NackRequeue AckType = "nack_requeue"
+	NackDiscard AckType = "nack_discard"
+)
+
 // DeclareAndBind opens a new channel on conn, declares a queue named
 // queueName, and binds it to exchange with the routing key.
 //
@@ -67,7 +75,7 @@ func SubscribeJSON[T any](
 	queueName,
 	key string,
 	queueType SimpleQueueType,
-	handler func(T),
+	handler func(T) AckType,
 ) error {
 	// Ensure given queue exists and is bound to the exchange.
 	ch, queue, err := DeclareAndBind(
@@ -95,12 +103,38 @@ func SubscribeJSON[T any](
 				_ = msg.Nack(false, false) // We don't requeue the message because if it can't be decoded we'll run into an infinite redelivery loop.
 				continue
 			}
-			handler(data)
-			err = msg.Ack(false)
-			if err != nil {
-				fmt.Printf("acknowledge message: %v\n", err)
+			ackTyp := handler(data)
+			switch ackTyp {
+			case Ack:
+				err = msg.Ack(false)
+				if err != nil {
+					fmt.Printf("acknowledge message: %v\n", err)
+					continue
+				}
+				fmt.Println("ack occurred.")
+			case NackRequeue:
+				err = msg.Nack(false, true)
+				if err != nil {
+					fmt.Printf("negative acknowledge message and requeue: %v\n", err)
+					continue
+				}
+				fmt.Println("nack requeue occurred.")
+			case NackDiscard:
+				discard(msg, "nack discard occurred.")
+			default:
+				discard(msg, "unknown ack type, discarding.")
 			}
 		}
 	}()
 	return nil
+}
+
+// discard nacks msg without requeue and logs logMsg on success.
+func discard(msg amqp.Delivery, logMsg string) {
+	err := msg.Nack(false, false)
+	if err != nil {
+		fmt.Printf("nack discard: %v\n", err)
+	} else {
+		fmt.Println(logMsg)
+	}
 }
