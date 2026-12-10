@@ -19,6 +19,11 @@ func handlerPause(gs *gamelogic.GameState) func(routing.PlayingState) pubsub.Ack
 	}
 }
 
+// handlerMove returns a message handler function that processes incoming army moves.
+// It evaluates the move against the current game state and, if the move results in war,
+// publishes a war recognition event. It returns Ack if the move was safe or if the
+// war recognition was published successfully, NackRequeue if publishing failed,
+// and NackDiscard for unhandled outcomes.
 func handlerMove(gs *gamelogic.GameState, ch *amqp.Channel) func(gamelogic.ArmyMove) pubsub.AckType {
 	return func(mv gamelogic.ArmyMove) pubsub.AckType {
 		defer fmt.Print("> ")
@@ -34,9 +39,9 @@ func handlerMove(gs *gamelogic.GameState, ch *amqp.Channel) func(gamelogic.ArmyM
 			err := pubsub.PublishJSON(ch, routing.ExchangePerilTopic, fmt.Sprintf("%s.%s", routing.WarRecognitionsPrefix, gs.Player.Username), data)
 			if err != nil {
 				fmt.Printf("publish recognition of war: %s", err)
-				return pubsub.NackDiscard
+				return pubsub.NackRequeue
 			}
-			return pubsub.NackRequeue
+			return pubsub.Ack
 		default:
 			return pubsub.NackDiscard
 		}
