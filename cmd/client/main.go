@@ -52,7 +52,19 @@ func main() {
 		fmt.Sprintf("%s.%s", routing.ArmyMovesPrefix, username),
 		routing.ArmyMovesPrefix+".*",
 		pubsub.Transient,
-		handlerMove(gs))
+		handlerMove(gs, ch))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	err = pubsub.SubscribeJSON(
+		conn,
+		routing.ExchangePerilTopic,
+		"war", // ALl clients will share this queue since the queue name is not unique per client, unlike other queues we created with unique names (using the username).
+		routing.WarRecognitionsPrefix+".*",
+		pubsub.Durable,
+		handlerWar(gs),
+	)
 	if err != nil {
 		log.Fatal(err)
 	}
