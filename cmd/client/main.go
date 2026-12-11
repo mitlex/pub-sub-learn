@@ -63,7 +63,7 @@ func main() {
 		"war", // ALl clients will share this queue since the queue name is not unique per client, unlike other queues we created with unique names (using the username).
 		routing.WarRecognitionsPrefix+".*",
 		pubsub.Durable,
-		handlerWar(gs),
+		handlerWar(gs, ch),
 	)
 	if err != nil {
 		log.Fatal(err)
