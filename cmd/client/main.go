@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"log"
+	"strconv"
+	"time"
 
 	"github.com/bootdotdev/learn-pub-sub-starter/internal/gamelogic"
 	"github.com/bootdotdev/learn-pub-sub-starter/internal/pubsub"
@@ -98,7 +100,26 @@ func main() {
 		case "help":
 			gamelogic.PrintClientHelp()
 		case "spam":
-			fmt.Println("Spamming not allowed yet!")
+			if len(input) != 2 {
+				continue
+			}
+			n, err := strconv.Atoi(input[1])
+			if err != nil {
+				fmt.Println("Invalid number. Try 'help' for spam instructions.")
+				continue
+			}
+			for i := 0; i < n; i++ {
+				logMsg := routing.GameLog{
+					CurrentTime: time.Now(),
+					Message:     gamelogic.GetMaliciousLog(),
+					Username:    username,
+				}
+				err := pubsub.PublishGameLog(ch, logMsg)
+				if err != nil {
+					fmt.Printf("%v\n", err)
+					break
+				}
+			}
 		case "quit":
 			gamelogic.PrintQuit()
 			return
