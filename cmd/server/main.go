@@ -21,12 +21,20 @@ func main() {
 	defer conn.Close() // Ensures connection closes on program exit.
 	fmt.Println("Connection successful.")
 
-	ch, _, err := pubsub.DeclareAndBind(
+	// Open publishing channel.
+	ch, err := conn.Channel()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer ch.Close()
+
+	err = pubsub.SubscribeGob(
 		conn,
 		routing.ExchangePerilTopic,
 		routing.GameLogSlug,
 		routing.GameLogSlug+".*",
 		pubsub.Durable,
+		handlerGameLog(),
 	)
 	if err != nil {
 		log.Fatal(err)

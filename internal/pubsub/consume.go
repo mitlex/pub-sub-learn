@@ -1,6 +1,8 @@
 package pubsub
 
 import (
+	"bytes"
+	"encoding/gob"
 	"encoding/json"
 	"fmt"
 
@@ -70,7 +72,7 @@ func DeclareAndBind(
 // SubscribeJSON declares and binds the queue, then consumes messages in a
 // background goroutine. Each message body is decoded as JSON into T and passed
 // to handler. Messages that fail to decode are nacked without requeue.
-// It returns once the consumer is started.
+// It returns nil once the consumer has started, or an error if setup fails.
 func SubscribeJSON[T any](
 	conn *amqp.Connection,
 	exchange,
@@ -78,6 +80,64 @@ func SubscribeJSON[T any](
 	key string,
 	queueType SimpleQueueType,
 	handler func(T) AckType,
+) error {
+	return subscribe(
+		conn,
+		exchange,
+		queueName,
+		key,
+		queueType,
+		handler,
+		func(data []byte) (T, error) {
+			var result T
+			err := json.Unmarshal(data, &result)
+			return result, err
+		},
+	)
+}
+
+// SubscribeGob declares and binds the queue, then consumes messages in a
+// background goroutine. Each message body is decoded as gob into T and passed
+// to handler. Messages that fail to decode are nacked without requeue.
+// It returns nil once the consumer has started, or an error if setup fails.
+func SubscribeGob[T any](
+	conn *amqp.Connection,
+	exchange,
+	queueName,
+	key string,
+	queueType SimpleQueueType,
+	handler func(T) AckType,
+) error {
+	return subscribe(
+		conn,
+		exchange,
+		queueName,
+		key,
+		queueType,
+		handler,
+		func(data []byte) (T, error) {
+			var result T
+			dec := gob.NewDecoder(bytes.NewBuffer(data))
+			err := dec.Decode(&result)
+			return result, err
+		},
+	)
+}
+
+// subscribe declares and binds the queue, starts consuming messages, and
+// processes them in a background goroutine. Each message body is decoded using
+// unmarshaller and passed to handler, which determines whether the message is
+// acked, nacked and requeued, or discarded. Messages that fail to decode are
+// nacked without requeue. It returns nil once the consumer has started, or an
+// error if queue setup or consuming fails.
+func subscribe[T any](
+	conn *amqp.Connection,
+	exchange,
+	queueName,
+	key string,
+	queueType SimpleQueueType,
+	handler func(T) AckType,
+	unmarshaller func([]byte) (T, error),
 ) error {
 	// Ensure given queue exists and is bound to the exchange.
 	ch, queue, err := DeclareAndBind(
@@ -97,12 +157,12 @@ func SubscribeJSON[T any](
 		return fmt.Errorf("consume messages: %w", err)
 	}
 	go func() {
+		defer ch.Close()
 		for msg := range messages {
-			var data T
-			err := json.Unmarshal(msg.Body, &data)
+			data, err := unmarshaller(msg.Body)
 			if err != nil {
 				fmt.Printf("decode message: %v\n", err)
-				_ = msg.Nack(false, false) // We don't requeue the message because if it can't be decoded we'll run into an infinite redelivery loop.
+				_ = msg.Nack(false, false)
 				continue
 			}
 			ackTyp := handler(data)
