@@ -150,6 +150,15 @@ func subscribe[T any](
 	if err != nil {
 		return fmt.Errorf("declare and bind queue: %w", err)
 	}
+
+	// Ensure each client only prefetches 10 messages at a time to allow other clients to get messages while one client is processing.
+	// Place this before consume so the limit applies on consumption.
+	err = ch.Qos(10, 0, false)
+	if err != nil {
+		ch.Close()
+		return fmt.Errorf("limit prefetch count: %w", err)
+	}
+
 	// Pass "" for consumer name so it is automatically generated.
 	messages, err := ch.Consume(queue.Name, "", false, false, false, false, nil)
 	if err != nil {
