@@ -47,7 +47,6 @@ Built an asynchronous, event-driven multiplayer game service ("Peril") using Go 
 | **Transient Queues** | Ephemeral, auto-deleted queues scoped to individual active client sessions | Ch3, L4 |
 | **Dead Letter Queue (DLQ)** | Quarantining unprocessable or rejected game commands without halting consumer loops | Ch5, L1, L3 |
 | **QoS Prefetch Limits** | Throttling message delivery to prevent consumer memory exhaustion | Ch7, L4 |
-| **Quorum Queues** | Providing multi-node replication and high availability for critical persistent state | Ch7, L5 |
 
 ## Technologies & Tools
 
