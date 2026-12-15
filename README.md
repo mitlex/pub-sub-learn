@@ -2,6 +2,8 @@
 
 > **Note:** This project was built as part of Boot.dev's Back-End Development Path, following guided instruction.
 
+> **Attribution:** This repository is a fork of the [official starter code](https://github.com/bootdotdev/learn-pub-sub-starter) for Boot.dev's [Learn Pub/Sub](https://www.boot.dev/courses/learn-pub-sub-rabbitmq-golang) course. The Peril game logic was provided; my contributions focus on implementing the pub/sub messaging layer, RabbitMQ topologies, consumers, and event routing.
+
 ## Overview
 
 Built an asynchronous, event-driven multiplayer game service ("Peril") using Go and RabbitMQ. The coursework covered architecting pub/sub systems, managing connections and channels over AMQP, routing messages via exchanges, establishing reliable delivery mechanisms, and scaling broker workloads.
